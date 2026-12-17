@@ -1,4 +1,4 @@
-from .. import schemas , models
+from .. import schemas , models , oauth2
 from typing import List
 from fastapi import status , Depends ,HTTPException , APIRouter , Response
 from sqlalchemy.orm import Session
@@ -10,7 +10,7 @@ router = APIRouter(
 )
 
 @router.get("/" , response_model=List[schemas.Post])
-async def get_posts(db : Session = Depends(get_db)):
+async def get_posts(db : Session = Depends(get_db), current_user : int = Depends(oauth2.get_current_user)):
     # cursor.execute(""" SELECT * FROM posts """)
     # posts = cursor.fetchall()
     # print(posts)
@@ -23,7 +23,7 @@ async def get_posts(db : Session = Depends(get_db)):
 #     return {"your answer" : posts.Location}
 
 @router.post("/" , status_code = status.HTTP_201_CREATED , response_model=schemas.Post)
-def create_posts(post : schemas.PostBase , db : Session = Depends(get_db)):
+def create_posts(post : schemas.PostBase , db : Session = Depends(get_db) , current_user : int = Depends(oauth2.get_current_user)):
 
     # #post_dict = posts.dict()
     # #post_dict['id'] = randrange(0,100000)
@@ -32,14 +32,16 @@ def create_posts(post : schemas.PostBase , db : Session = Depends(get_db)):
     # cursor.execute(""" INSERT INTO posts (title , content , published) VALUES (%s , %s ,%s ) """ , (post.Title , post.Content , post.Publish))
     # conn.commit()
 
-    new_post = models.Post(**post.dict())          #models.Post(title = post.title  , content = post.cotent , published = post.published)
+    print(current_user.id)
+    new_post = models.Post(**post.dict() , owner_id = current_user.id)          #models.Post(title = post.title  , content = post.cotent , published = post.published)
     db.add(new_post)                                 #added post to the database
     db.commit()                                    #to auto commit and save the changes in the database
     db.refresh(new_post)                               #like returning in sql return the updated part
+    
     return new_post
 
 @router.get("/{id}" , response_model=schemas.Post)
-def get_post(id : int , db : Session = Depends(get_db)):
+def get_post(id : int , db : Session = Depends(get_db) , current_user : int = Depends(oauth2.get_current_user)):
     # # print(type(id) , id)
     # cursor.execute(""" SELECT * FROM posts WHERE id = %s""" , (str(id)))
     # post = cursor.fetchone()
@@ -53,7 +55,7 @@ def get_post(id : int , db : Session = Depends(get_db)):
     return post
 
 @router.delete('/{id}' , response_model=schemas.Post)
-def delete_post(id : int ,  db : Session = Depends(get_db)):
+def delete_post(id : int ,  db : Session = Depends(get_db) , current_user : int = Depends(oauth2.get_current_user)):
     # # index = find_index(id)
 
     # cursor.execute(""" DELETE FROM posts WHERE id = %s returning *""" , ([id]))
@@ -61,16 +63,20 @@ def delete_post(id : int ,  db : Session = Depends(get_db)):
     # conn.commit()
 
     deleted_post = db.query(models.Post).filter(models.Post.id == id)
-
-    if deleted_post.first() is None:
+    post = deleted_post.first()
+    if post is None:
         raise HTTPException(status_code= status.HTTP_404_NOT_FOUND,detail=f"post with id: {id} not exist")
+
+    if post.owner_id != current_user.id:
+         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail="You are not authorized to delete this post")
+    
     ## my_post.pop(index)
     deleted_post.delete(synchronize_session=False)
     db.commit()
     return Response (status_code= status.HTTP_204_NO_CONTENT)
 
 @router.put('/{id}' , response_model=schemas.Post)
-def update_post(id : int , post: schemas.PostBase , db : Session = Depends(get_db)):
+def update_post(id : int , post: schemas.PostBase , db : Session = Depends(get_db) , current_user : int = Depends(oauth2.get_current_user)):
     # # index = find_index(id)
     # # if index is None:
     # #     raise HTTPException(status_code= status.HTTP_404_NOT_FOUND,detail=f"post with id: {id} not exist")
@@ -86,6 +92,9 @@ def update_post(id : int , post: schemas.PostBase , db : Session = Depends(get_d
     if updated_post is None:
             raise HTTPException(status_code= status.HTTP_404_NOT_FOUND,detail=f"post with id: {id} not exist")
 
+    if updated_post.owner_id != current_user.id:
+             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,detail="You are not authorized to update this post")
+    
     query_post.update(post.dict(),synchronize_session=False)
     db.commit()
     

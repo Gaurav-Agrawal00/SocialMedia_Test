@@ -8,8 +8,6 @@ router = APIRouter(
     tags=['Users']
 )
 
-
-
 @router.post('/' , status_code=status.HTTP_201_CREATED ,response_model=schemas.UserOut)
 def create_posts(user : schemas.UserCreate , db : Session = Depends(get_db)):
 
