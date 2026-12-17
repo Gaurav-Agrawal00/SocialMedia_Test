@@ -1,8 +1,12 @@
 from sqlalchemy import create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
+# import psycopg2
+# from psycopg2.extras import RealDictCursor
+# import time
+from .config import settings
 
-SQLALCHEMY_DATABASE_URL = 'postgresql+psycopg2://postgres:tiger@localhost/fastapi'
+SQLALCHEMY_DATABASE_URL = F'postgresql+psycopg2://{settings.database_username}:{settings.database_password}@{settings.database_hostname}/{settings.database_name}'
 
 engine = create_engine(SQLALCHEMY_DATABASE_URL)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -15,3 +19,16 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+# while True:
+#     try:
+#         conn = psycopg2.connect(host = 'localhost' , database = 'fastapi' , user = 'postgres' , password = 'tiger' , cursor_factory= RealDictCursor)
+#         cursor = conn.cursor()
+#         print('DataBase fetched succesfully!')
+#         break
+
+#     except Exception as error:
+#         print('Error : ' , error)
+#         time.sleep(2)
+ 
